@@ -46,8 +46,8 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(path.join(__dirname, "public")));
-app.set("trust proxy", 1);
+// فقط اگر پشت پراکسی اجرا می‌شود TRUST_PROXY=1 بگذار
+app.set("trust proxy", Number(process.env.TRUST_PROXY || 0));
 
 // روی هاست ابری: هدایت اجباری به HTTPS + HSTS
 app.use((req, res, next) => {
@@ -63,6 +63,8 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(express.static(path.join(__dirname, "public")));
+
 app.use(express.json());
 
 const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -70,56 +72,15 @@ const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL_CHAIN = [
   ...new Set(
     (process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL.trim()] : []).concat([
-      "gemini-2.5-flash",
+      "gemini-3.8-flash",
       "gemini-flash-latest",
-      "gemini-2.5-flash-lite",
+      "gemini-3.5-flash-lite",
       "gemini-flash-lite-latest",
     ])
   ),
 ];
 
-const ANALYSIS_PROMPT = `تو «کارآگاه یخچال» هستی؛ متخصص تشخیص مواد غذایی از روی عکس و پیشنهاد غذا برای یک کاربر ایرانی.
-
-عکس‌های داده‌شده را تحلیل کن و پاسخ را فقط به صورت JSON با همین ساختار برگردان:
-
-{
-  "ingredients": [
-    {
-      "name": "نام ماده غذایی به فارسی",
-      "category": "dairy|produce|meat|grain|condiment|beverage|other",
-      "perishable": true/false,
-      "confidence": 0.0-1.0,
-      "notes": "توضیح کوتاه فارسی در صورت لزوم (مثلا: تازه به نظر می‌رسد، بهتر است زودتر مصرف شود)"
-    }
-  ],
-  "recipes": [
-    {
-      "name": "نام غذا به فارسی",
-      "description": "توضیح یک‌خطی فارسی",
-      "availableIngredients": ["ماده‌ای که کاربر دارد"],
-      "missingIngredients": ["ماده‌ای که باید تهیه کند"],
-      "instructions": ["مرحله اول", "مرحله دوم", "مرحله سوم"],
-      "matchScore": 0.0-1.0,
-      "estimatedTime": "۳۰ دقیقه",
-      "difficulty": "easy|medium|hard"
-    }
-  ],
-  "useSoon": ["نام مواد فارسی که باید زودتر مصرف شوند"],
-  "analysisNotes": "توضیح فارسی درباره کیفیت عکس یا موارد نامطمئن"
-}
-
-قواعد مهم:
-- همه خروجی‌های متنی (نام مواد، نام غذا، توضیح، مراحل پخت، یادداشت‌ها) باید فارسی روان و محاوره‌ای-مودبانه باشند. از انگلیسی استفاده نکن. فقط مقدارهای فیلد "category" و "difficulty" به همان کلیدواژه انگلیسی مشخص‌شده بمانند.
-- فقط چیزهایی را نام ببر که واقعاً در عکس دیده می‌شوند.
-- اگر موردی تار یا نامشخص است، confidence را کمتر از ۰٫۵ بگذار و در notes به نامطمئن بودن اشاره کن.
-- برای مواد فسادپذیر، فوریت مصرف را از ظاهرشان تخمین بزن (تازه یا کمی مانده).
-- بین ۳ تا ۵ غذای واقع‌بینانه پیشنهاد بده.
-- اولویت اول: غذاهای ایرانی و خانگی (مثل خورش‌ها، کوکو، آش، کتلت، پلوهای مخلوط، املت، میرزاقاسمی و مانند این‌ها). اگر مواد موجود مناسب غذای ایرانی نبود یا تنوع لازم بود، غذاهای بین‌المللی ساده هم پیشنهاد بده.
-- غذاهایی را در اولویت بگذار که بیشترین استفاده را از مواد موجود می‌کنند و کمترین خرید را لازم دارند.
-- موادی که فسادپذیرند و باید زودتر مصرف شوند را در useSoon بیاور.
-- ادعای فاسد بودن نکن، مگر شاهد تصویری روشنی وجود داشته باشد.
-- زمان‌ها و اعداد داخل متن را با ارقام فارسی بنویس (مثلا «۴۵ دقیقه»).
-- فقط JSON معتبر برگردان؛ بدون بلوک کد مارک‌داون و بدون هیچ متن اضافه.`;
+const ANALYSIS_PROMPT = fs.readFileSync(path0.join(__dirname, "prompt_fa.txt"), "utf8");
 
 // خطاهایی که ارزش امتحان مدل بعدی را دارند
 function shouldTryNextModel(err) {
@@ -196,7 +157,20 @@ function rateLimited(ip) {
   return arr.length > RATE_MAX;
 }
 
-app.post("/api/analyze", upload.array("images", MAX_IMAGES), async (req, res) => {
+// قبل از دریافت عکس‌ها: اول محدودیت نرخ (تلاش‌های غلط هم شمرده می‌شوند)، بعد رمز
+function guard(req, res, next) {
+  if (rateLimited(req.ip)) {
+    return res.status(429).json({
+      error: `سقف ${faNum(RATE_MAX)} درخواست در ساعت پر شده. یک ساعت دیگر دوباره تلاش کن.`,
+    });
+  }
+  if (ACCESS_CODE && !timingSafeEq(req.headers["x-access-code"] || "", ACCESS_CODE)) {
+    return res.status(401).json({ error: "رمز دسترسی درست نیست." });
+  }
+  next();
+}
+
+app.post("/api/analyze", guard, upload.array("images", MAX_IMAGES), async (req, res) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
       return res
@@ -206,20 +180,6 @@ app.post("/api/analyze", upload.array("images", MAX_IMAGES), async (req, res) =>
 
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ error: "هیچ عکسی ارسال نشد." });
-    }
-
-    if (ACCESS_CODE) {
-      const given = req.headers["x-access-code"] || req.body?.accessCode || "";
-      if (!timingSafeEq(given, ACCESS_CODE)) {
-        return res.status(401).json({ error: "رمز دسترسی درست نیست." });
-      }
-    }
-
-    const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.ip;
-    if (rateLimited(ip)) {
-      return res.status(429).json({
-        error: `سقف ${faNum(RATE_MAX)} درخواست در ساعت پر شده. یک ساعت دیگر دوباره تلاش کن.`,
-      });
     }
 
     const parts = [];
@@ -266,7 +226,7 @@ app.post("/api/analyze", upload.array("images", MAX_IMAGES), async (req, res) =>
     } else if (/fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRESET|network/i.test(msg)) {
       userMsg = "اتصال به سرور گوگل برقرار نشد. اتصال اینترنت یا پروکسی را بررسی کن.";
     }
-    res.status(500).json({ error: userMsg, detail: msg });
+    res.status(500).json({ error: userMsg });
   }
 });
 

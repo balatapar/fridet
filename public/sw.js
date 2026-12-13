@@ -1,7 +1,7 @@
 // سرویس‌ورکر کارآگاه یخچال — پوسته اپ را کش می‌کند تا آفلاین باز شود.
 // تحلیل تصویر همیشه نیاز به اینترنت دارد و کش نمی‌شود.
 
-const CACHE = "fridge-detective-v4";
+const CACHE = "fridge-detective-v5";
 
 const SHELL = [
   "./",
@@ -44,32 +44,17 @@ self.addEventListener("fetch", (e) => {
   // درخواست‌های API هرگز کش نمی‌شوند
   if (url.pathname.startsWith("/api/")) return;
 
-  // ناوبری: اول شبکه، اگر نبود از کش
-  if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("./index.html", copy));
-          return res;
-        })
-        .catch(() => caches.match("./index.html"))
-    );
-    return;
-  }
-
-  // بقیه دارایی‌ها: اول کش
+  // اول شبکه تا به‌روزرسانی‌ها برسند؛ اگر آفلاین بود، از کش
+  const key = req.mode === "navigate" ? "./index.html" : req;
   e.respondWith(
-    caches.match(req).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-    )
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(key, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(key))
   );
 });

@@ -8,7 +8,7 @@
 
 ![Node](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![Gemini](https://img.shields.io/badge/Google_Gemini-2.5_Flash-4285F4?logo=googlegemini&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-3.8_Flash-4285F4?logo=googlegemini&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-قابل_نصب-5A0FC8)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
@@ -47,8 +47,8 @@
 نیازمندی: Node.js نسخه ۲۰ یا بالاتر.
 
 ```bash
-git clone https://github.com/detfridge/fridge-detective.git
-cd fridge-detective
+git clone https://github.com/balatapar/fridet.git
+cd fridet
 npm install
 ```
 
@@ -85,23 +85,21 @@ npm start
 
 ⚠️ در این حالت **دکمه نصب PWA ظاهر نمی‌شه**، چون مرورگرها نصب رو فقط روی `https` یا `localhost` اجازه می‌دن. برای نصب واقعی، بخش دیپلوی رو ببین.
 
-### راه دوم: دیپلوی روی Railway (مستقل از کامپیوتر)
+### راه دوم: دیپلوی روی Streamlit Community Cloud
 
-آدرس `https` دائمی می‌گیری، از هر جایی باز می‌شه و PWA هم قابل نصب می‌شه.
+نسخه `streamlit_app.py` برای این کار است (رابط ساده‌تر، بدون نصب PWA).
 
-۱. کد رو به گیت‌هاب پوش کن.
-۲. در [railway.com](https://railway.com) با گیت‌هاب لاگین کن → New Project → Deploy from GitHub repo.
-۳. در تب **Variables** این‌ها رو اضافه کن:
+۱. کد را به گیت‌هاب پوش کن.
+۲. در [share.streamlit.io](https://share.streamlit.io) گزینه Create app را بزن و مخزن را انتخاب کن.
+۳. در Main file path بنویس `streamlit_app.py`.
+۴. در Advanced settings → Secrets این‌ها را بگذار و Deploy کن:
 
-   ```
-   GEMINI_API_KEY = کلید_شما
-   RATE_LIMIT_PER_HOUR = 30
-   ```
+```toml
+GEMINI_API_KEY = "کلید_شما"
+ACCESS_CODE = "یک رمز طولانی"
+```
 
-   `PORT` رو دستی نگذار؛ Railway خودش تعیین می‌کنه.
-۴. در **Settings → Networking → Generate Domain** آدرس بگیر.
-
-از این به بعد هر `git push` خودش دیپلوی جدید می‌سازه.
+اجرای محلی: `pip install -r requirements.txt` و بعد `streamlit run streamlit_app.py`
 
 ### نصب به‌عنوان اپ
 
@@ -119,7 +117,7 @@ npm start
 | متغیر | پیش‌فرض | توضیح |
 |---|---|---|
 | `GEMINI_API_KEY` | — | **الزامی.** کلید Google AI Studio |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | اگر مدل خاصی می‌خوای |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | اگر مدل خاصی می‌خوای |
 | `PORT` | `3000` | پورت سرور |
 | `RATE_LIMIT_PER_HOUR` | `30` | سقف درخواست هر IP در ساعت |
 
@@ -138,7 +136,9 @@ fridge-detective/
 │  └─ icons/                 آیکون‌های اپ
 ├─ start.bat                 اجرای سریع در ویندوز
 ├─ allow-firewall.ps1        باز کردن پورت برای گوشی
-└─ railway.json              تنظیمات دیپلوی
+├─ streamlit_app.py          نسخه Streamlit
+├─ prompt_fa.txt             پرامپت مشترک دو نسخه
+└─ requirements.txt          وابستگی‌های پایتون
 ```
 
 ### چطور کار می‌کنه
@@ -146,13 +146,13 @@ fridge-detective/
 عکس‌ها با `multipart/form-data` به `POST /api/analyze` می‌رن، به base64 تبدیل و همراه یک پرامپت فارسی به Gemini فرستاده می‌شن. جواب به‌صورت JSON ساخت‌یافته برمی‌گرده و سمت کلاینت رندر می‌شه.
 
 **زنجیره fallback مدل:** اگر مدلی در دسترس نبود یا سهمیه‌اش پر شد، خودکار بعدی امتحان می‌شه:
-`gemini-2.5-flash` → `gemini-flash-latest` → `gemini-2.5-flash-lite` → `gemini-flash-lite-latest`
+`gemini-3.8-flash` → `gemini-flash-latest` → `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`
 
 ## 🔒 امنیت
 
 - کلید API فقط سمت سرور می‌مونه و هرگز به مرورگر نمی‌ره. به همین دلیل اپ نمی‌تونه کاملاً بدون سرور کار کنه.
 - فایل `.env` در `.gitignore` هست، پس کلید پوش نمی‌شه.
-- **این سرور احراز هویت نداره.** با آدرس عمومی، هر کسی لینک رو داشته باشه می‌تونه از سهمیه Gemini تو مصرف کنه. محدودیت نرخ کمک می‌کنه ولی جای احراز هویت رو نمی‌گیره. لینک رو جای عمومی نگذار.
+- روی اینترنت **حتماً `ACCESS_CODE` را تنظیم کن**؛ بدون آن هر کسی لینک را داشته باشد از سهمیه Gemini تو مصرف می‌کند.
 
 ## ⚠️ سلب مسئولیت
 

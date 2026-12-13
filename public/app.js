@@ -417,7 +417,11 @@ function renderPreviews() {
 
 $("#analyze-btn").addEventListener("click", analyze);
 $("#retry-btn").addEventListener("click", resetToUpload);
-$("#new-analysis-btn").addEventListener("click", resetToUpload);
+$("#new-analysis-btn").addEventListener("click", () => {
+  selectedFiles = [];
+  renderPreviews();
+  resetToUpload();
+});
 $("#clear-btn").addEventListener("click", () => {
   selectedFiles = [];
   renderPreviews();
@@ -451,7 +455,7 @@ async function analyze() {
       const entered = prompt("رمز دسترسی را وارد کن:");
       if (entered) {
         localStorage.setItem("fd-access-code", entered.trim());
-        throw new Error("رمز ذخیره شد. دوباره روی «بگرد ببین چی می‌شه پخت» بزن.");
+        throw new Error("رمز ذخیره شد. دوباره روی «شروع بررسی یخچال» بزن.");
       }
       throw new Error(data.error || "رمز دسترسی لازم است.");
     }
@@ -505,8 +509,7 @@ function renderResults(data) {
     chip.style.animationDelay = `${Math.min(idx * 40, 500)}ms`;
 
     const name = ing.name || "نامشخص";
-    const isSoon =
-      useSoonSet.has(String(name).trim().toLowerCase()) || !!ing.perishable;
+    const isSoon = useSoonSet.has(String(name).trim().toLowerCase());
     if (isSoon) chip.classList.add("use-soon");
 
     const conf = typeof ing.confidence === "number" ? ing.confidence : 0.5;
