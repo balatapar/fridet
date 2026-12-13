@@ -92,12 +92,7 @@ npm start
 ۱. کد را به گیت‌هاب پوش کن.
 ۲. در [share.streamlit.io](https://share.streamlit.io) گزینه Create app را بزن و مخزن را انتخاب کن.
 ۳. در Main file path بنویس `streamlit_app.py`.
-۴. در Advanced settings → Secrets این‌ها را بگذار و Deploy کن:
-
-```toml
-GEMINI_API_KEY = "کلید_شما"
-ACCESS_CODE = "یک رمز طولانی"
-```
+۴. Deploy را بزن. **نیازی به Secrets نیست**؛ هر کاربر کلید Gemini یا OpenRouter خودش را در صفحه وارد می‌کند. کلید فقط در حافظه همان نشست می‌ماند.
 
 اجرای محلی: `pip install -r requirements.txt` و بعد `streamlit run streamlit_app.py`
 
@@ -152,7 +147,7 @@ fridge-detective/
 
 - کلید API فقط سمت سرور می‌مونه و هرگز به مرورگر نمی‌ره. به همین دلیل اپ نمی‌تونه کاملاً بدون سرور کار کنه.
 - فایل `.env` در `.gitignore` هست، پس کلید پوش نمی‌شه.
-- روی اینترنت **حتماً `ACCESS_CODE` را تنظیم کن**؛ بدون آن هر کسی لینک را داشته باشد از سهمیه Gemini تو مصرف می‌کند.
+- در نسخه Streamlit هر کاربر کلید خودش را وارد می‌کند. نسخه Node از کلید سرور استفاده می‌کند؛ اگر آن را عمومی کردی، `ACCESS_CODE` را تنظیم کن.
 
 ## ⚠️ سلب مسئولیت
 
