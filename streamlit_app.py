@@ -32,6 +32,30 @@ st.markdown(
 )
 
 
+# کلید فقط در localStorage مرورگر خود کاربر ذخیره می‌شود، نه روی سرور
+READ_KEYS = st.components.v2.component("fridet_read_keys", js="""
+export default function ({ data, setStateValue }) {
+  if (data.ready) return;
+  const saved = {};
+  for (const name of ["Gemini", "OpenRouter"]) {
+    try { saved[name] = localStorage.getItem("fridet-key-" + name) || ""; }
+    catch { saved[name] = ""; }
+  }
+  setStateValue("saved", saved);
+}
+""")
+WRITE_KEYS = st.components.v2.component("fridet_write_keys", js="""
+export default function ({ data }) {
+  for (const [name, value] of Object.entries(data)) {
+    try {
+      if (value) localStorage.setItem("fridet-key-" + name, value);
+      else localStorage.removeItem("fridet-key-" + name);
+    } catch {}
+  }
+}
+""")
+
+
 def shrink(uploaded):
     img = ImageOps.exif_transpose(Image.open(uploaded)).convert("RGB")
     img.thumbnail((MAX_EDGE, MAX_EDGE))
@@ -143,13 +167,37 @@ st.title("🕵️ کارآگاه یخچال")
 st.write("از یخچالت عکس بگیر، بفهم امشب چی بپزی.")
 
 provider = st.radio("سرویس هوش مصنوعی", ["Gemini", "OpenRouter"], horizontal=True)
+
+state = st.session_state
+ready = "stored" in state
+loaded = READ_KEYS(data={"ready": ready}, key="read-keys", on_saved_change=lambda: None)
+if not ready and loaded.saved is not None:
+    state.stored = dict(loaded.saved)
+    for name, value in state.stored.items():
+        if value:
+            state[f"key-{name}"], state[f"remember-{name}"] = value, True
+    ready = True
+
 help_url = {
     "Gemini": "https://aistudio.google.com/apikey",
     "OpenRouter": "https://openrouter.ai/keys",
 }[provider]
-# کلید فقط در حافظه همین نشست می‌ماند؛ ذخیره یا لاگ نمی‌شود
-api_key = st.text_input(f"کلید API خودت ({provider})", type="password", key=f"key-{provider}").strip()
-st.caption(f"[گرفتن کلید]({help_url}). کلید از سرور این اپ رد می‌شود و ذخیره نمی‌شود.")
+key_id, remember_id = f"key-{provider}", f"remember-{provider}"
+saved_key = state.get("stored", {}).get(provider, "")
+# وقتی سرویس عوض شود Streamlit مقدار ویجت را دور می‌ریزد؛ دوباره پرش می‌کنیم
+if key_id not in state:
+    state[key_id] = saved_key
+if remember_id not in state:
+    state[remember_id] = bool(saved_key)
+api_key = st.text_input(f"کلید API خودت ({provider})", type="password", key=key_id).strip()
+remember = st.checkbox("کلید را در این مرورگر به خاطر بسپار", key=remember_id)
+st.caption(
+    f"[گرفتن کلید]({help_url}). کلید روی سرور ذخیره نمی‌شود. "
+    "روی دستگاه مشترک تیک را نزن؛ برداشتن تیک، کلید ذخیره‌شده را پاک می‌کند."
+)
+if ready:
+    state.stored[provider] = api_key if remember else ""
+    WRITE_KEYS(data=dict(state.stored), key="write-keys")
 
 model = None
 if provider == "OpenRouter":

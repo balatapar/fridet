@@ -92,7 +92,7 @@ npm start
 ۱. کد را به گیت‌هاب پوش کن.
 ۲. در [share.streamlit.io](https://share.streamlit.io) گزینه Create app را بزن و مخزن را انتخاب کن.
 ۳. در Main file path بنویس `streamlit_app.py`.
-۴. Deploy را بزن. **نیازی به Secrets نیست**؛ هر کاربر کلید Gemini یا OpenRouter خودش را در صفحه وارد می‌کند. کلید فقط در حافظه همان نشست می‌ماند.
+۴. Deploy را بزن. **نیازی به Secrets نیست**؛ هر کاربر کلید Gemini یا OpenRouter خودش را در صفحه وارد می‌کند. کلید روی سرور ذخیره نمی‌شود؛ کاربر می‌تواند انتخاب کند که در مرورگر خودش (localStorage) بماند.
 
 اجرای محلی: `pip install -r requirements.txt` و بعد `streamlit run streamlit_app.py`
 

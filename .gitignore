@@ -1,5 +1,7 @@
 # متغیرهای محیطی (کلید API)
 .env
+.streamlit/secrets.toml
+__pycache__/
 .env.local
 .env.*.local
 
